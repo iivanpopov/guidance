@@ -145,7 +145,7 @@ Call `guidance(adapter, data)` with an adapter and a catalog. You can also pass 
 
 ### nativeAdapter
 
-Pass the executable name to `nativeAdapter(name)` for a zero-dependency parser and command router.
+Pass the executable name to `nativeAdapter(name)` to use the built-in zero-dependency parser and command router.
 `docs(args)` receives the arguments after `acme docs` and returns the output string.
 This adapter avoids `node:util` and `Bun.argv` so Bun AOT `--trim` keeps the executable small.
 
@@ -153,6 +153,74 @@ This adapter avoids `node:util` and `Bun.argv` so Bun AOT `--trim` keeps the exe
 
 Install `arg` with `pnpm add arg`. Pass the `arg` function and the executable name to `argAdapter(arg, "acme")`.
 If you parse global options first, set `stopAtPositional: true` so subcommand flags reach `docs(args)`.
+
+### cacAdapter
+
+Install `cac` with `pnpm add cac`. Pass your `cac` instance to `cacAdapter(cli)` before you call `cli.parse()`.
+
+```js
+import { cacAdapter, guidance } from "@iivanpopov/guidance"
+import { cac } from "cac"
+
+import data from "./guides.js"
+
+const cli = cac("acme")
+guidance(cacAdapter(cli), data)
+cli.help()
+cli.parse()
+```
+
+### cleyeAdapter
+
+Install `cleye` with `pnpm add cleye`. Pass `command` and the executable name to `cleyeAdapter(command, "acme")`.
+Add the returned command to your `commands` array in `cli()`.
+
+```js
+import { cleyeAdapter, guidance } from "@iivanpopov/guidance"
+import { cli, command } from "cleye"
+
+import data from "./guides.js"
+
+const docs = guidance(cleyeAdapter(command, "acme"), data)
+cli({ name: "acme", commands: [docs] })
+```
+
+### cittyAdapter
+
+Install `citty` with `pnpm add citty`. Pass the executable name to `cittyAdapter("acme")`.
+Mount the returned command under `subCommands.docs` in `defineCommand()`.
+
+```js
+import { cittyAdapter, guidance } from "@iivanpopov/guidance"
+import { defineCommand, runMain } from "citty"
+
+import data from "./guides.js"
+
+const main = defineCommand({
+  meta: { name: "acme" },
+  subCommands: {
+    docs: guidance(cittyAdapter("acme"), data),
+  },
+})
+
+runMain(main)
+```
+
+### yargsAdapter
+
+Install `yargs` with `pnpm add yargs`. Pass your `yargs` instance to `yargsAdapter(cli, "acme")` before you call `cli.parse()`.
+
+```js
+import { guidance, yargsAdapter } from "@iivanpopov/guidance"
+import yargs from "yargs"
+import { hideBin } from "yargs/helpers"
+
+import data from "./guides.js"
+
+const cli = yargs(hideBin(process.argv)).scriptName("acme")
+guidance(yargsAdapter(cli, "acme"), data)
+cli.parse()
+```
 
 ### commanderAdapter
 
