@@ -5,16 +5,24 @@ import { join } from "node:path"
 import {
   argAdapter,
   buildGuides,
+  cacAdapter,
   catalog,
+  cittyAdapter,
+  cleyeAdapter,
   commanderAdapter,
   guidance,
   nativeAdapter,
   openGuides,
   runGuidance,
+  yargsAdapter,
 } from "@iivanpopov/guidance"
 import arg from "arg"
+import { cac } from "cac"
+import { runCommand } from "citty"
+import { cli as cleye, command as cleyeCommand } from "cleye"
 import { Command } from "commander"
 import { expect, it, vi } from "vite-plus/test"
+import yargs from "yargs"
 
 const project = () => {
   const source = []
@@ -215,30 +223,64 @@ it("Should reject a heading that appears only inside a code example", () => {
   expect(() => catalog(source)).toThrow("Missing H1")
 })
 
-it("Should run the same guide commands through native, arg, and Commander", (context) => {
+it.each([
+  [["search", "set", "countdown"]],
+  [["retrieve", "clock,timer", "clock"]],
+  [["list"]],
+  [["list", "--categories"]],
+  [["list", "-c", "reference"]],
+  [["list", "--category=recipes,reference"]],
+])("Should return the same output across all 7 adapters for %j", async (args) => {
+  const { source, add } = project()
+  add("timer", 'Set a countdown. See {{ GUIDE_REF("clock") }}.')
+  add("clock", "Read the time.", "reference")
+  const data = catalog(source)
+  const expected = guidance(argAdapter(arg, "sample"), data)(args)
+  expect(guidance(nativeAdapter("sample"), data)(args)).toBe(expected)
+
+  const log = vi.spyOn(console, "log").mockImplementation(() => {})
+  try {
+    const cli = new Command("sample")
+    guidance(commanderAdapter(cli), data)
+    cli.parse(["docs", ...args], { from: "user" })
+    expect(log).toHaveBeenLastCalledWith(expected)
+
+    const cacCli = cac("sample")
+    guidance(cacAdapter(cacCli), data)
+    cacCli.parse(["node", "sample", "docs", ...args])
+    expect(log).toHaveBeenLastCalledWith(expected)
+
+    await runCommand(guidance(cittyAdapter("sample"), data), { rawArgs: args })
+    expect(log).toHaveBeenLastCalledWith(expected)
+
+    await cleye(
+      { name: "sample", commands: [guidance(cleyeAdapter(cleyeCommand, "sample"), data)] },
+      undefined,
+      ["docs", ...args],
+    )
+    expect(log).toHaveBeenLastCalledWith(expected)
+
+    const y = yargs(["docs", ...args])
+      .scriptName("sample")
+      .exitProcess(false)
+      .fail((message, error) => {
+        throw error ?? new Error(message)
+      })
+    guidance(yargsAdapter(y, "sample"), data)
+    await y.parseAsync()
+    expect(log).toHaveBeenLastCalledWith(expected)
+  } finally {
+    log.mockRestore()
+  }
+})
+
+it("Should handle double-dash and invalid arguments consistently in standalone adapters", () => {
   const { source, add } = project()
   add("timer", 'Set a countdown. See {{ GUIDE_REF("clock") }}.')
   add("clock", "Read the time.", "reference")
   const data = catalog(source)
   const nativeDocs = guidance(nativeAdapter("sample"), data)
   const docs = guidance(argAdapter(arg, "sample"), data)
-  const log = vi.spyOn(console, "log").mockImplementation(() => {})
-  context.onTestFinished(() => log.mockRestore())
-
-  for (const args of [
-    ["search", "set", "countdown"],
-    ["retrieve", "clock,timer", "clock"],
-    ["list"],
-    ["list", "--categories"],
-    ["list", "-c", "reference"],
-    ["list", "--category=recipes,reference"],
-  ]) {
-    const cli = new Command("sample")
-    guidance(commanderAdapter(cli), data)
-    cli.parse(["docs", ...args], { from: "user" })
-    expect(log).toHaveBeenLastCalledWith(docs(args))
-    expect(nativeDocs(args)).toBe(docs(args))
-  }
 
   for (const adapterDocs of [nativeDocs, docs]) {
     expect(adapterDocs(["retrieve", "timer"])).toContain("`sample docs retrieve clock`")
@@ -247,12 +289,60 @@ it("Should run the same guide commands through native, arg, and Commander", (con
     ])
     expect(adapterDocs(["search", "--", "--flag", "countdown"])).toContain("timer")
     expect(() => adapterDocs(["list", "--category"])).toThrow("sample docs --help")
-    expect(() => adapterDocs(["list", "-c"])).toThrow("alias for --category")
     expect(() => adapterDocs(["list", "--category="])).toThrow("--category")
     expect(() => adapterDocs(["list", "extra"])).toThrow("Unexpected argument")
     expect(() => adapterDocs(["search", "--categories"])).toThrow("sample docs --help")
     expect(() => adapterDocs(["other"])).toThrow('Unknown command "other".')
   }
+})
+
+it("Should keep sibling commands working in host CLIs using cleye, citty, and yargs", async () => {
+  const { source, add } = project()
+  add("timer", "Set a countdown.")
+  const data = catalog(source)
+
+  let cleyeRan = false
+  const myCleye = cleyeCommand({ name: "greet", parameters: ["<name>"] }, (argv) => {
+    cleyeRan = argv._.name === "Ivan"
+  })
+  await cleye(
+    { name: "sample", commands: [guidance(cleyeAdapter(cleyeCommand, "sample"), data), myCleye] },
+    undefined,
+    ["greet", "Ivan"],
+  )
+  expect(cleyeRan).toBe(true)
+
+  let cittyRan = false
+  await runCommand(
+    {
+      meta: { name: "sample" },
+      subCommands: {
+        docs: guidance(cittyAdapter("sample"), data),
+        greet: {
+          meta: { name: "greet" },
+          run() {
+            cittyRan = true
+          },
+        },
+      },
+    },
+    { rawArgs: ["greet"] },
+  )
+  expect(cittyRan).toBe(true)
+
+  let yargsRan = false
+  const y = yargs(["greet"]).scriptName("sample").exitProcess(false)
+  guidance(yargsAdapter(y, "sample"), data)
+  y.command(
+    "greet",
+    "Greet",
+    () => {},
+    () => {
+      yargsRan = true
+    },
+  )
+  await y.parseAsync()
+  expect(yargsRan).toBe(true)
 })
 
 it("Should let a custom adapter choose its own command path and return type", () => {

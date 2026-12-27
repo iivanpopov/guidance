@@ -62,11 +62,16 @@
     "@iivanpopov/oxlint": "^0.3.0",
     "@types/bun": "1.5.0",
     "@types/node": "^26.6.12",
+    "@types/yargs": "^17.0.35",
     "arg": "^5.0.2",
+    "cac": "^7.1.1",
+    "citty": "^0.2.2",
+    "cleye": "^2.7.0",
     "commander": "^15.1.0",
     "lefthook": "^2.3.3",
     "typescript": "^7.1.2",
-    "vite-plus": "1.11.1"
+    "vite-plus": "1.11.1",
+    "yargs": "^18.2.1"
   },
   "engines": {
     "bun": ">=1.5.0"
