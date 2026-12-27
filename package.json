@@ -1,0 +1,69 @@
+{
+  "name": "@iivanpopov/guidance",
+  "version": "0.1.0",
+  "description": "Build and search offline CLI guides for any library",
+  "keywords": [
+    "agents",
+    "bm25",
+    "bun",
+    "cli",
+    "documentation",
+    "guides",
+    "offline",
+    "search"
+  ],
+  "homepage": "https://github.com/iivanpopov/guidance#readme",
+  "bugs": {
+    "url": "https://github.com/iivanpopov/guidance/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Ivan Popov <iivanpopov@proton.me>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iivanpopov/guidance.git"
+  },
+  "files": [
+    "dist",
+    "model",
+    "NOTICE",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "fmt": "vp fmt",
+    "lint": "vp lint",
+    "check": "vp check",
+    "test": "pnpm build && bun --bun run vp test run",
+    "test:watch": "pnpm build && bun --bun run vp test watch",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm build",
+    "prepare": "lefthook install --reset-hooks-path"
+  },
+  "devDependencies": {
+    "@iivanpopov/lefthook": "^0.1.0",
+    "@iivanpopov/oxfmt": "^0.1.0",
+    "@iivanpopov/oxlint": "^0.3.0",
+    "@types/bun": "1.5.0",
+    "@types/node": "^26.6.12",
+    "arg": "^5.0.2",
+    "commander": "^15.1.0",
+    "lefthook": "^2.3.3",
+    "typescript": "^7.1.2",
+    "vite-plus": "1.11.1"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "packageManager": "pnpm@11.20.0"
+}

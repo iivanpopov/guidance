@@ -1,0 +1,3 @@
+model/*.json -text
+model/*.i8 binary
+model/*.f32 binary

@@ -1,0 +1,10 @@
+@iivanpopov/guidance includes portions of GoogleChrome/modern-web-guidance-src
+https://github.com/GoogleChrome/modern-web-guidance-src/tree/c51a67c728c91a5ae30a541af1c99cfc36ed8673
+under the Apache License, Version 2.0 (see LICENSE).
+Portions of src/core/guide-chunks.ts and src/rag/ are adapted for independent
+library catalogs.
+The model/ directory contains unmodified query word tables from the npm
+package modern-web-guidance 1.0.5 (skills/modern-web-guidance/gen/):
+query-words.json, query-words.i8, and query-words.scale.f32.
+EnglishMinimalStemmer and its test vectors are derived from Apache Lucene,
+a project of the Apache Software Foundation (https://lucene.apache.org/).
