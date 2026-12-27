@@ -233,6 +233,7 @@ Use the tool versions in [mise.toml](mise.toml). Run these commands from the pac
 | `pnpm check`     | Check formatting and lint rules.            |
 | `pnpm typecheck` | Check TypeScript types.                     |
 | `pnpm test`      | Build the package and run Vitest under Bun. |
+| `pnpm changeset` | Add a changeset for a pull request.         |
 
 ## Dictionary
 

@@ -49,10 +49,14 @@
     "test": "pnpm build && bun --bun run vp test run",
     "test:watch": "pnpm build && bun --bun run vp test watch",
     "typecheck": "tsc --noEmit",
+    "changeset": "changeset",
+    "release": "changeset publish",
     "prepublishOnly": "pnpm build",
     "prepare": "lefthook install --reset-hooks-path"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.2.0",
     "@iivanpopov/lefthook": "^0.1.0",
     "@iivanpopov/oxfmt": "^0.1.0",
     "@iivanpopov/oxlint": "^0.3.0",
