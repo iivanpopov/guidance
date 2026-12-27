@@ -1,7 +1,9 @@
 # @iivanpopov/guidance
 
-Build and search offline CLI guides in memory with Bun 1.5 or later.
-The package compiles Markdown guides into an in-memory catalog with zero runtime dependencies.
+AI-first offline documentation CLI for coding agents and LLMs.
+Build Markdown guides into an in-memory catalog with Bun 1.5 or later and ship zero runtime dependencies.
+
+An agent searches by task, reads compact JSON results with IDs and descriptions, and retrieves full Markdown only for the guides it needs.
 
 ## Install
 

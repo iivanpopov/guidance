@@ -1,14 +1,16 @@
 {
   "name": "@iivanpopov/guidance",
   "version": "0.1.0",
-  "description": "Build and search offline CLI guides for any library",
+  "description": "AI-first offline documentation CLI for coding agents and LLMs",
   "keywords": [
     "agents",
+    "ai",
     "bm25",
     "bun",
     "cli",
     "documentation",
     "guides",
+    "llm",
     "offline",
     "search"
   ],
