@@ -1,5 +1,6 @@
 export { buildGuides, catalog } from "./build"
-export type { BuildOptions, GuideSource } from "./build"
+export type { BuildOptions, CatalogOptions, GuideSource } from "./build"
+export type { MacroContext, MacroHandler, MacroRegistry } from "./macros"
 export type { Catalog } from "./catalog"
 export { openGuides } from "./guides"
 export type { OpenGuidesOptions } from "./guides"

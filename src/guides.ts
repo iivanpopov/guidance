@@ -1,6 +1,6 @@
 import type { Catalog } from "./catalog"
 import type { QueryEmbedder } from "./rag/search"
-import { reference, retrieveCommand } from "./catalog"
+import { renderReferences, retrieveCommand } from "./catalog"
 import { createSearch } from "./rag/search"
 
 export interface OpenGuidesOptions {
@@ -36,7 +36,7 @@ export const openGuides = (
     retrieve(id: string, path = command) {
       const guide = guides.find((g) => g.id === id)
       if (!guide) throw new Error(`Unknown guide "${id}". Try search or list --categories.`)
-      return guide.body.replaceAll(reference, (_, target) => retrieveCommand(path, target))
+      return renderReferences(guide.body, (target) => retrieveCommand(path, target), id)
     },
   }
 }
