@@ -37,7 +37,7 @@ guides/
 
 Use lowercase letters, digits, and single hyphens for `<category>` and `<id>`.
 Choose a unique `<id>` across all categories.
-Keep extra files such as tests or examples beside `guide.md`. The builder reads only `guide.md`.
+The directory loader indexes each published `guide.md`. Other Markdown files contribute only through explicit includes.
 
 ### Guide format
 
@@ -64,6 +64,22 @@ keywords: [timeout, deadline]
 | `keywords`    | No       | Adds extra search terms such as `[timeout, deadline]`. |
 | `draft: stub` | No       | Excludes an unfinished guide from the catalog.         |
 
+### Writing a guide
+
+For agent-assisted authoring, use [guidance-authoring](./skills/guidance-authoring/SKILL.md) to write or review guides, update them after API changes, or investigate missed search results.
+
+Write one self-contained guide per task or public API. Start with the decision a reader needs to make.
+Put the smallest working example close to the top. Include the imports and explain any constraints that would surprise someone copying it.
+
+The catalog indexes content by heading. Use [task-specific headings](./skills/guidance-authoring/SKILL.md#2-tone-and-formatting) so readers can find a working example or diagnose a likely mistake.
+
+For example, a timeout guide might explain that racing a request against a timer leaves the request running. Show how to pass an abort signal to the request when cancellation matters.
+Keep this explanation in the guide so a search for cancellation can find it.
+
+When publishing for people and coding agents, use the same Markdown for both outputs.
+Keep type signatures in the source language. Test the examples and observable behavior with the project's existing tools.
+Before publishing, search for the task in the built CLI and retrieve the guide by ID to check that it works on its own.
+
 ### Link related guides
 
 Reference another guide with `{{ GUIDE_REF("<id>") }}`.
@@ -74,6 +90,33 @@ For timeout setup, see {{ GUIDE_REF("set-timeout") }}.
 
 The builder checks every target ID during the build. A missing ID stops the build.
 At runtime, the link renders as `` `<command> retrieve set-timeout` ``.
+
+### Reuse Markdown at build time
+
+Use `{{ INCLUDE("set-timeout") }}` for a guide body without the YAML header and leading H1.
+Use `{{ INCLUDE("set-timeout#cleanup") }}` for the contents of `## Cleanup`, including nested sections.
+The section ends at the next heading of equal or higher rank. Use hash headings and append `{#cleanup}` to give a section a stable ID.
+
+Both forms work with directory and in-memory catalogs. Paths like `../set-timeout/guide.md` resolve from the current file in the catalog. Directory builds can also include Markdown fragments inside the catalog root, such as `{{ INCLUDE("./shared.md") }}`. A bare file path starts at the catalog root. Missing or empty targets and recursive includes fail the build.
+
+Put maintainer notes in `{# ... #}`. Guidance removes them before indexing and publishing the body. Inline code and fenced examples preserve literal macros and comments.
+
+### Register a macro
+
+Pass synchronous handlers to `catalog(source, { macros })` or `buildGuides({ source, macros })`. A handler receives its arguments and the current catalog ID and file. It returns Markdown for the builder to expand and index.
+
+```ts
+import { catalog } from "@iivanpopov/guidance"
+
+const data = catalog("guides", {
+  macros: {
+    PACKAGE: () => "@acme/ui",
+    EDIT: (_, { file }) => `[Edit](https://github.com/acme/ui/edit/main/guides/${file})`,
+  },
+})
+```
+
+Call these handlers in prose with `{{ PACKAGE() }}` or `{{ EDIT() }}`. The registry belongs to this build. `INCLUDE` and `GUIDE_REF` are reserved. Unknown macro names stay literal.
 
 ## Quick start
 

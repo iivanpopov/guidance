@@ -1,4 +1,5 @@
 import type { Bm25Index } from "./rag/bm25"
+import { withCodeSpansProtected } from "./macro-parsing"
 
 export interface Guide {
   id: string
@@ -22,6 +23,13 @@ export interface Catalog {
   index: Bm25Index | null
 }
 
-export const reference = /\{\{\s*GUIDE_REF\(\s*"([^"]+)"\s*\)\s*\}\}/g
+const reference = /\{\{\s*GUIDE_REF\(\s*"([^"]+)"\s*\)\s*\}\}/g
 
 export const retrieveCommand = (command: string, id: string) => `\`${command} retrieve ${id}\``
+
+export const renderReferences = (body: string, link: (id: string) => string, id: string) =>
+  withCodeSpansProtected(body, (prose) => {
+    const markdown = prose.replaceAll(reference, (_, target: string) => link(target))
+    if (/\{\{\s*GUIDE_REF\b/.test(markdown)) throw new Error(`Malformed GUIDE_REF in ${id}`)
+    return markdown
+  })

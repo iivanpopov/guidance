@@ -2,8 +2,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
 import type { Catalog, Guide, Dictionary } from "./catalog"
-import { reference, retrieveCommand } from "./catalog"
+import type { MacroRegistry } from "./macros"
+import { renderReferences, retrieveCommand } from "./catalog"
 import { chunkMarkdown } from "./chunks"
+import { createRenderer } from "./macros"
 import { buildBm25Index } from "./rag/bm25"
 import { quantizeVectors, STATIC_DIMS, truncateAndNormalize256 } from "./rag/quantize"
 import { createStaticEmbedder } from "./rag/static-embedder"
@@ -16,7 +18,11 @@ export interface GuideSource {
 
 type Source = string | readonly GuideSource[]
 
-export interface BuildOptions {
+export interface CatalogOptions {
+  macros?: MacroRegistry
+}
+
+export interface BuildOptions extends CatalogOptions {
   source?: Source
   minSimilarity?: number
   embedDocuments?: "static" | ((chunks: string[]) => Promise<Array<number[] | Float32Array>>)
@@ -63,7 +69,7 @@ const parseGuide = ({ id, category, markdown }: GuideSource) => {
   }
 }
 
-const prepare = (source?: Source) => {
+const prepare = (source?: Source, { macros }: CatalogOptions = {}) => {
   const entries = new Map<string, NonNullable<ReturnType<typeof parseGuide>>>()
   const input = source ?? (existsSync("guides") ? "guides" : [])
   for (const item of typeof input === "string" ? readSource(input) : input) {
@@ -74,14 +80,19 @@ const prepare = (source?: Source) => {
   }
   if (entries.size === 0 && typeof input === "string") throw new Error(`No guides in ${input}`)
 
+  const render = createRenderer(entries, typeof input === "string" ? input : undefined, macros)
   const guides: Guide[] = []
   const chunks = [...entries.values()].flatMap(({ file, keywords, ...guide }) => {
-    const { id, category, description, body } = guide
-    const markdown = body.replaceAll(reference, (_, target: string) => {
-      if (!entries.has(target)) throw new Error(`${id}: unknown guide ${target}`)
-      return retrieveCommand("docs", target)
-    })
-    if (/\{\{\s*GUIDE_REF\b/.test(markdown)) throw new Error(`Malformed GUIDE_REF in ${id}`)
+    const { id, category, description } = guide
+    guide.body = render({ ...guide, file })
+    const markdown = renderReferences(
+      guide.body,
+      (target) => {
+        if (!entries.has(target)) throw new Error(`${id}: unknown guide ${target}`)
+        return retrieveCommand("docs", target)
+      },
+      id,
+    )
     const { title, chunks: sections } = chunkMarkdown(markdown)
     if (!title) throw new Error(`Missing H1 in ${file}`)
     guides.push(guide)
@@ -105,7 +116,8 @@ const prepare = (source?: Source) => {
   return { data: { guides, index }, chunks }
 }
 
-export const catalog = (source?: Source): Catalog => prepare(source).data
+export const catalog = (source?: Source, options?: CatalogOptions): Catalog =>
+  prepare(source, options).data
 
 const readDictionary = () => {
   const model = new URL("../model/", import.meta.url)
@@ -119,13 +131,14 @@ const readDictionary = () => {
 
 export const buildGuides = async ({
   source,
+  macros,
   embedDocuments,
   minSimilarity = typeof embedDocuments === "function" ? 0.3 : 0.82,
 }: BuildOptions = {}): Promise<Catalog> => {
   if (!Number.isFinite(minSimilarity) || minSimilarity < 0 || minSimilarity > 1) {
     throw new RangeError("minSimilarity must be between 0 and 1")
   }
-  const { data, chunks } = prepare(source)
+  const { data, chunks } = prepare(source, { macros })
   if (!embedDocuments || !data.index) return data
 
   let dictionary: Dictionary | undefined

@@ -1,8 +1,8 @@
 @iivanpopov/guidance includes portions of GoogleChrome/modern-web-guidance-src
 https://github.com/GoogleChrome/modern-web-guidance-src/tree/c51a67c728c91a5ae30a541af1c99cfc36ed8673
 under the Apache License, Version 2.0 (see LICENSE).
-Portions of src/core/guide-chunks.ts and src/rag/ are adapted for independent
-library catalogs.
+Portions of src/core/guide-chunks.ts, src/core/macro-parsing.ts, src/core/macros.ts,
+src/core/include.ts and src/rag/ are adapted for independent library catalogs.
 The model/ directory contains unmodified query word tables from the npm
 package modern-web-guidance 1.0.5 (skills/modern-web-guidance/gen/):
 query-words.json, query-words.i8, and query-words.scale.f32.
