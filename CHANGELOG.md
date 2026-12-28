@@ -5,7 +5,7 @@
 ### Minor Changes
 
 - [#4](https://github.com/iivanpopov/guidance/pull/4) [`2b212be`](https://github.com/iivanpopov/guidance/commit/2b212be99504295f1d68363998369e765f70adaf) Thanks [@iivanpopov](https://github.com/iivanpopov)! - Ship the `guidance-authoring` skill and document how to write and verify guides for readers and coding agents.
-  
+
   Expand Markdown includes and per-build macros before indexing guides. Strip author comments while preserving literal examples.
 
 ## 0.2.0
