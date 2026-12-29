@@ -1,5 +1,11 @@
 # @iivanpopov/guidance
 
+## 0.4.0
+
+### Minor Changes
+
+- [#6](https://github.com/iivanpopov/guidance/pull/6) [`f9f7feb`](https://github.com/iivanpopov/guidance/commit/f9f7feb150df958b3bb7c4d56307dde16c3035dd) Thanks [@iivanpopov](https://github.com/iivanpopov)! - Relax guide ID and category validation so Guidance does not enforce lowercase kebab-case naming. Any non-empty name without whitespace, commas, `#`, quotes, path separators, or leading/double dots is accepted.
+
 ## 0.3.0
 
 ### Minor Changes
