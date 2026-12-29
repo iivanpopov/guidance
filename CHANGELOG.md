@@ -1,5 +1,17 @@
 # @iivanpopov/guidance
 
+## 0.5.0
+
+### Minor Changes
+
+- [#8](https://github.com/iivanpopov/guidance/pull/8) [`a1fe33b`](https://github.com/iivanpopov/guidance/commit/a1fe33b4ce0646322934d01b81ed3f2b0b379bd9) Thanks [@iivanpopov](https://github.com/iivanpopov)! - Remove `argAdapter` and the `arg` dev dependency.
+  
+  Add custom dictionary support via `embedDocuments: { dictionary }` (directory path or `DictionaryInput` with `Int8Array` and `Float32Array`), and export `DictionaryInput`. Validate dictionary word ordering and binary table byte lengths during `buildGuides()`.
+  
+  Fix setext heading parsing, inline HTML slug stripping, spaced `{ #id }` anchors, and NUL sanitization in Markdown includes. Check `scales` byte length in `decodeTable()`.
+  
+  Reorganize `src/` into `catalog/`, `markdown/`, `rag/`, and `cli/` subfolders, share CLI adapter helpers, merge `runGuidance` with the native runner, and remove unused upstream remnants (`STATIC_EMBEDDING_DIMS`, `meta["web-feature-ids"]`, dead `cac` branch, redundant base64 round-trip).
+
 ## 0.4.0
 
 ### Minor Changes
