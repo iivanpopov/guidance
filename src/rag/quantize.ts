@@ -1,8 +1,7 @@
 // Adapted from GoogleChrome/modern-web-guidance-src (Apache-2.0). See NOTICE.
-import type { VectorTable } from "../catalog"
+import type { VectorTable } from "../catalog/catalog"
 
 export const STATIC_DIMS = 256
-export const STATIC_EMBEDDING_DIMS = STATIC_DIMS
 
 /** Normalizes an array-like vector to unit L2 norm in-place. */
 export const l2Normalize = (v: Float32Array): Float32Array => {
@@ -13,12 +12,24 @@ export const l2Normalize = (v: Float32Array): Float32Array => {
   return v
 }
 
-export const decodeTable = (data: VectorTable, count: number) => {
-  const table = new Int8Array(Uint8Array.fromBase64(data.table).buffer)
-  const scales = new Float32Array(Uint8Array.fromBase64(data.scales).buffer)
-  if (table.length !== count * STATIC_DIMS || scales.length !== count) {
+export const assertTableByteLengths = (
+  tableByteLength: number,
+  scaleByteLength: number,
+  count: number,
+) => {
+  if (tableByteLength !== count * STATIC_DIMS || scaleByteLength !== count * 4) {
     throw new Error(`Expected ${count} vectors of ${STATIC_DIMS} dimensions`)
   }
+}
+
+export const decodeTable = (data: VectorTable, count: number) => {
+  const tableBytes = Uint8Array.fromBase64(data.table)
+  const scaleBytes = Uint8Array.fromBase64(data.scales)
+  assertTableByteLengths(tableBytes.byteLength, scaleBytes.byteLength, count)
+  const table = new Int8Array(tableBytes.buffer, tableBytes.byteOffset, tableBytes.byteLength)
+  const scales = new Float32Array(
+    scaleBytes.buffer.slice(scaleBytes.byteOffset, scaleBytes.byteOffset + scaleBytes.byteLength),
+  )
   return { table, scales }
 }
 
@@ -83,7 +94,7 @@ export const quantizeVectors = (
   return { qTable, scales }
 }
 
-/** Truncates an embedding vector to 256 dimensions (MRL) and L2-normalizes it. */
+/** Truncates an embedding vector to 256 dimensions and L2-normalizes it. */
 export const truncateAndNormalize256 = (v: ArrayLike<number>): Float32Array => {
   const t = new Float32Array(STATIC_DIMS)
   for (let i = 0; i < STATIC_DIMS; i++) t[i] = v[i] || 0

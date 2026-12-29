@@ -1,7 +1,7 @@
+import type { QueryEmbedder } from "../rag/search"
 import type { Catalog } from "./catalog"
-import type { QueryEmbedder } from "./rag/search"
+import { createSearch } from "../rag/search"
 import { renderReferences, retrieveCommand } from "./catalog"
-import { createSearch } from "./rag/search"
 
 export interface OpenGuidesOptions {
   embedQuery?: QueryEmbedder

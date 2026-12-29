@@ -13,7 +13,7 @@ export default defineConfig({
     fixedExtension: false,
   },
   test: {
-    include: ["src/**/*.test.ts", "test/**/*.test.mjs"],
+    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
   },
   fmt: oxfmt({ ignorePatterns: ["model/query-words.json"] }),
   lint: oxlint({ vitePlus: true, vitest: true }),

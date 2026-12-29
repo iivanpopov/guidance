@@ -1,5 +1,6 @@
 import type { GuidanceAdapter } from "../commands"
 import { descriptions, UsageError } from "../commands"
+import { helpFor, isAction, splitHelpArgs, wrapUsage } from "./shared"
 
 // Accept the host cleye `command` helper without requiring cleye in public types.
 interface CleyeFlags {
@@ -35,17 +36,6 @@ export const cleyeAdapter = <Result>(
   name: string,
 ): GuidanceAdapter<Result> => {
   const command = `${name} docs`
-  const listOptions = `  -c, --category <names>  ${descriptions.category}
-  --categories            ${descriptions.categories}`
-  const helpFor = (action: "search" | "retrieve" | "list") => {
-    const usage = `Usage: ${command}`
-    if (action === "list") {
-      return `${usage} list [options]\n\n${descriptions.list}\n\nOptions:\n${listOptions}`
-    }
-    const argument = action === "search" ? "query" : "id"
-    const description = action === "search" ? descriptions.search : descriptions.retrieve
-    return `${usage} ${action} <${argument}...>\n\n${description}`
-  }
 
   return {
     command,
@@ -61,18 +51,15 @@ export const cleyeAdapter = <Result>(
           help: { description: descriptions.docs },
         },
         (parsed) => {
-          const [action, ...rest] =
-            parsed._[0] === "help" ? [...parsed._.slice(1), "--help"] : parsed._
+          const [action, ...rest] = splitHelpArgs(parsed._)
           if (!action || action === "--help" || action === "-h") {
             parsed.showHelp()
             return
           }
           try {
-            if (action !== "search" && action !== "retrieve" && action !== "list") {
-              throw new UsageError(`Unknown command "${action}".`)
-            }
+            if (!isAction(action)) throw new UsageError(`Unknown command "${action}".`)
             if (parsed.flags.help || rest.includes("--help") || rest.includes("-h")) {
-              console.log(helpFor(action))
+              console.log(helpFor(command, action))
               return
             }
             const unknown = Object.keys(parsed.unknownFlags)
@@ -99,11 +86,7 @@ export const cleyeAdapter = <Result>(
               }),
             )
           } catch (error) {
-            if (!(error instanceof UsageError)) throw error
-            const extra = action === "list" ? `\n${listOptions}` : ""
-            throw new Error(`${error.message}${extra}\nRun '${command} --help' for usage.`, {
-              cause: error,
-            })
+            wrapUsage(error, command, action === "list")
           }
         },
       ),

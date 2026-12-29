@@ -1,11 +1,21 @@
 // Adapted from GoogleChrome/modern-web-guidance-src (Apache-2.0). See NOTICE.
 // Each catalog owns its index. Return compact results without telemetry.
-import type { Catalog } from "../catalog"
-import { rankBm25, rankText, reciprocalRankFusion } from "./bm25"
+import type { Catalog } from "../catalog/catalog"
+import type { Bm25Index } from "./bm25"
+import { rankBm25, reciprocalRankFusion } from "./bm25"
 import { decodeTable, dequantizeVectorRow } from "./quantize"
 import { createStaticEmbedder } from "./static-embedder"
 
 export type QueryEmbedder = (query: string) => ArrayLike<number>
+
+export const rankText =
+  (index: Bm25Index | null, descriptions: Map<string, string>) =>
+  (query: string, limit = 10): Array<{ id: string; description: string }> =>
+    index
+      ? rankBm25(index, query)
+          .slice(0, limit)
+          .map(({ id }) => ({ id, description: descriptions.get(id) ?? id }))
+      : []
 
 export const dotProduct = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
   if (a.length !== b.length) {

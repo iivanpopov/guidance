@@ -1,14 +1,19 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
+import type { MacroRegistry } from "../markdown/macros"
 import type { Catalog, Guide, Dictionary } from "./catalog"
-import type { MacroRegistry } from "./macros"
+import { chunkMarkdown } from "../markdown/chunks"
+import { createRenderer } from "../markdown/macros"
+import { buildBm25Index } from "../rag/bm25"
+import {
+  assertTableByteLengths,
+  quantizeVectors,
+  STATIC_DIMS,
+  truncateAndNormalize256,
+} from "../rag/quantize"
+import { createStaticEmbedderFromTables } from "../rag/static-embedder"
 import { renderReferences, retrieveCommand } from "./catalog"
-import { chunkMarkdown } from "./chunks"
-import { createRenderer } from "./macros"
-import { buildBm25Index } from "./rag/bm25"
-import { quantizeVectors, STATIC_DIMS, truncateAndNormalize256 } from "./rag/quantize"
-import { createStaticEmbedder } from "./rag/static-embedder"
 
 export interface GuideSource {
   id: string
@@ -22,10 +27,19 @@ export interface CatalogOptions {
   macros?: MacroRegistry
 }
 
+export interface DictionaryInput {
+  words: readonly string[]
+  table: Int8Array
+  scales: Float32Array
+}
+
 export interface BuildOptions extends CatalogOptions {
   source?: Source
   minSimilarity?: number
-  embedDocuments?: "static" | ((chunks: string[]) => Promise<Array<number[] | Float32Array>>)
+  embedDocuments?:
+    | "static"
+    | { dictionary: string | DictionaryInput }
+    | ((chunks: string[]) => Promise<Array<number[] | Float32Array>>)
 }
 
 const isValidName = (value: string) =>
@@ -56,7 +70,7 @@ const parseGuide = ({ id, category, markdown }: GuideSource) => {
   if (meta?.name !== id || typeof meta.description !== "string" || !meta.description.trim()) {
     throw new Error(`Expected name: ${id} and a description in ${file}`)
   }
-  const keywords = meta.keywords ?? meta["web-feature-ids"] ?? []
+  const keywords = meta.keywords ?? []
   if (!Array.isArray(keywords) || !keywords.every((term) => typeof term === "string")) {
     throw new Error(`Expected a list of keywords in ${file}`)
   }
@@ -120,13 +134,58 @@ const prepare = (source?: Source, { macros }: CatalogOptions = {}) => {
 export const catalog = (source?: Source, options?: CatalogOptions): Catalog =>
   prepare(source, options).data
 
-const readDictionary = () => {
-  const model = new URL("../model/", import.meta.url)
-  const words: string[] = JSON.parse(readFileSync(new URL("query-words.json", model), "utf8"))
+const toBase64 = (view: ArrayBufferView) =>
+  new Uint8Array(view.buffer, view.byteOffset, view.byteLength).toBase64()
+
+const assertDictionaryWords = (words: unknown): string[] => {
+  if (
+    !Array.isArray(words) ||
+    !words.every((word, i) => typeof word === "string" && (i === 0 || words[i - 1] < word))
+  ) {
+    throw new Error("Expected dictionary words to be unique strings in sorted order")
+  }
+  return words
+}
+
+const readDictionary = (source?: string) => {
+  const model = source ? undefined : new URL("../../model/", import.meta.url)
+  const read = (name: string) =>
+    source ? readFileSync(join(source, name)) : readFileSync(new URL(name, model))
+  const words = assertDictionaryWords(JSON.parse(read("query-words.json").toString("utf8")))
+  const tableBytes = read("query-words.i8")
+  const scaleBytes = read("query-words.scale.f32")
+  assertTableByteLengths(tableBytes.byteLength, scaleBytes.byteLength, words.length)
+  const table = new Int8Array(
+    tableBytes.buffer.slice(tableBytes.byteOffset, tableBytes.byteOffset + tableBytes.byteLength),
+  )
+  const scales = new Float32Array(
+    scaleBytes.buffer.slice(scaleBytes.byteOffset, scaleBytes.byteOffset + scaleBytes.byteLength),
+  )
   return {
     words,
-    table: readFileSync(new URL("query-words.i8", model)).toString("base64"),
-    scales: readFileSync(new URL("query-words.scale.f32", model)).toString("base64"),
+    table,
+    scales,
+    dictionary: {
+      words,
+      table: toBase64(table),
+      scales: toBase64(scales),
+    },
+  }
+}
+
+const loadDictionary = (input?: string | DictionaryInput) => {
+  if (!input || typeof input === "string") return readDictionary(input)
+  const words = assertDictionaryWords(input.words)
+  assertTableByteLengths(input.table.byteLength, input.scales.byteLength, words.length)
+  return {
+    words,
+    table: input.table,
+    scales: input.scales,
+    dictionary: {
+      words,
+      table: toBase64(input.table),
+      scales: toBase64(input.scales),
+    },
   }
 }
 
@@ -147,8 +206,11 @@ export const buildGuides = async ({
   if (typeof embedDocuments === "function") {
     vectors = await embedDocuments(chunks.map((chunk) => chunk.content))
   } else {
-    dictionary = readDictionary()
-    const embed = createStaticEmbedder(dictionary)
+    const loaded = loadDictionary(
+      typeof embedDocuments === "object" ? embedDocuments.dictionary : undefined,
+    )
+    dictionary = loaded.dictionary
+    const embed = createStaticEmbedderFromTables(loaded.words, loaded.table, loaded.scales)
     vectors = chunks.map((chunk) => embed(chunk.label))
   }
   if (
@@ -163,8 +225,8 @@ export const buildGuides = async ({
     semantic: {
       minSimilarity,
       dictionary,
-      table: new Uint8Array(qTable.buffer).toBase64(),
-      scales: new Uint8Array(scales.buffer).toBase64(),
+      table: toBase64(qTable),
+      scales: toBase64(scales),
     },
   }
 }
