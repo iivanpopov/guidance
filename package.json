@@ -49,6 +49,8 @@
     "check": "vp check",
     "test": "pnpm build && bun --bun run vp test run",
     "test:watch": "pnpm build && bun --bun run vp test watch",
+    "bench": "pnpm build && bun bench/run.ts",
+    "bench:aot": "pnpm build && bun bench/aot.ts",
     "typecheck": "tsc --noEmit",
     "changeset": "changeset",
     "release": "changeset publish",
