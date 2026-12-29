@@ -28,7 +28,8 @@ export interface BuildOptions extends CatalogOptions {
   embedDocuments?: "static" | ((chunks: string[]) => Promise<Array<number[] | Float32Array>>)
 }
 
-const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const isValidName = (value: string) =>
+  value.length > 0 && !value.startsWith(".") && !value.includes("..") && !/[\s,#/\\"]/.test(value)
 const directories = (path: string) =>
   readdirSync(path, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
@@ -46,7 +47,7 @@ const readSource = (source: string) =>
 
 const parseGuide = ({ id, category, markdown }: GuideSource) => {
   const file = `${category}/${id}/guide.md`
-  if (!slug.test(category) || !slug.test(id)) throw new Error(`Invalid slug in ${file}`)
+  if (!isValidName(category) || !isValidName(id)) throw new Error(`Invalid name in ${file}`)
   const text = markdown.replaceAll("\r\n", "\n")
   const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)
   if (!match) throw new Error(`Missing YAML frontmatter in ${file}`)

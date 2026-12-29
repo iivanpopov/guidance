@@ -389,3 +389,27 @@ it("Should count categories safely including prototype property names", () => {
 
   expect(guides.categories()).toStrictEqual({ constructor: 2, recipes: 1 })
 })
+
+it("Should accept any naming convention for guide IDs and categories and reject unsafe names", () => {
+  const { source, add } = project()
+  add("createField", 'See {{ GUIDE_REF("use_counter") }}.', "state")
+  add("use_counter", "Count.", "MyHooks")
+  add("Timer.svelte", "Tick.", "ui_kit")
+  const guides = openGuides(catalog(source))
+
+  expect(guides.retrieve("createField")).toContain("`docs retrieve use_counter`")
+  expect(guides.search("createField")[0]?.id).toBe("createField")
+  expect(guides.list(["MyHooks"])).toStrictEqual([
+    { id: "use_counter", description: "Build a use_counter" },
+  ])
+  expect(guides.categories()).toStrictEqual({ state: 1, MyHooks: 1, ui_kit: 1 })
+
+  for (const bad of ["", "a b", "a,b", "a#b", "a/b", "a\\b", 'a"b', ".hidden", ".."]) {
+    const invalid = project()
+    invalid.add(bad, "x")
+    expect(() => catalog(invalid.source)).toThrow("Invalid name")
+    const invalidCategory = project()
+    invalidCategory.add("ok", "x", bad)
+    expect(() => catalog(invalidCategory.source)).toThrow("Invalid name")
+  }
+})

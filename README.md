@@ -35,7 +35,7 @@ guides/
         └── guide.md
 ```
 
-Use lowercase letters, digits, and single hyphens for `<category>` and `<id>`.
+Use any non-empty name for `<category>` and `<id>` without whitespace, commas, `#`, quotes, path separators, or leading/double dots.
 Choose a unique `<id>` across all categories.
 The directory loader indexes each published `guide.md`. Other Markdown files contribute only through explicit includes.
 
