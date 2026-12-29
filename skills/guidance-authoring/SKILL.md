@@ -17,8 +17,8 @@ Read the host's authoring instructions, catalog builder and a neighboring guide.
 
 Identify the source layout before choosing a path.
 
-- **Directory catalog** — resolve the configured root from the build's working directory (default `guides/`). Write `<category>/<id>/guide.md`. Follow the host's naming convention (any non-empty name without whitespace, commas, `#`, quotes, path separators, or leading/double dots).
-- **Custom loader** — trace how it constructs `{ id, category, markdown }`. Follow the host's conventions for placement, category, title and source links.
+- **Directory catalog:** resolve the configured root from the build's working directory (default `guides/`). Write `<category>/<id>/guide.md`. Follow the host's naming convention (any non-empty name without whitespace, commas, `#`, quotes, path separators, or leading/double dots).
+- **Custom loader:** trace how it constructs `{ id, category, markdown }`. Follow the host's conventions for placement, category, title and source links.
 
 ```yaml
 ---

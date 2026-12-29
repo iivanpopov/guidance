@@ -192,11 +192,6 @@ Pass the executable name to `nativeAdapter(name)` to use the built-in zero-depen
 `docs(args)` receives the arguments after `acme docs` and returns the output string.
 This adapter avoids `node:util` and `Bun.argv` so Bun AOT `--trim` keeps the executable small.
 
-### argAdapter
-
-Install `arg` with `pnpm add arg`. Pass the `arg` function and the executable name to `argAdapter(arg, "acme")`.
-If you parse global options first, set `stopAtPositional: true` so subcommand flags reach `docs(args)`.
-
 ### cacAdapter
 
 Install `cac` with `pnpm add cac`. Pass your `cac` instance to `cacAdapter(cli)` before you call `cli.parse()`.
@@ -325,6 +320,10 @@ const files = { "./guides.js": `export default ${JSON.stringify(data)}\n` }
 
 The first search decodes the vectors in memory. Listing and reading guides skip vector decoding.
 
+Pass `{ dictionary: "./my-model" }` as `embedDocuments` to use a custom directory with `query-words.json`, `query-words.i8`, and `query-words.scale.f32`.
+You can also pass `{ dictionary: { words, table, scales } }` with `Int8Array` and `Float32Array` values from memory (`DictionaryInput`).
+The builder checks that `words` contains unique strings in sorted order and that the table and scale byte lengths match `words.length`.
+
 For custom embeddings, pass a function as `embedDocuments` and pass a matching `embedQuery` to `openGuides(data, { embedQuery })`.
 Return one vector per chunk in input order with at least 256 finite numbers per vector.
 The builder normalizes the first 256 values and stores them as 8-bit signed integers.
@@ -350,7 +349,7 @@ Use the tool versions in [mise.toml](mise.toml). Run these commands from the pac
 
 The [model/](model) directory contains 29,165 English terms and their 256-dimensional vectors.
 Keep the vocabulary, vectors, and scales together because each row shares the same index across all three files.
-See [NOTICE](NOTICE) for the source and version.
+Pass a custom dictionary folder or `DictionaryInput` through `embedDocuments: { dictionary }` when your guides use a different domain.
 
 ## License
 

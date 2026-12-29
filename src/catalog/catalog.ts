@@ -1,5 +1,5 @@
-import type { Bm25Index } from "./rag/bm25"
-import { withCodeSpansProtected } from "./macro-parsing"
+import type { Bm25Index } from "../rag/bm25"
+import { withCodeSpansProtected } from "../markdown/macro-parsing"
 
 export interface Guide {
   id: string

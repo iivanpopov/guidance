@@ -1,8 +1,8 @@
 // Adapted from GoogleChrome/modern-web-guidance-src (Apache-2.0). See NOTICE.
-// Zero-dependency Okapi BM25 over chunked guides, used alongside dense retrieval in search.ts.
+// Zero-dependency Okapi BM25 over chunked guides, used alone or alongside dense retrieval in search.ts.
 // When multiple chunks share the same guide id, rankBm25 max-pools by id (retaining the highest-scoring chunk for each id).
-// Dense MiniLM embeddings blur literal terms (API names like `user-invalid`, acronyms like `LCP`, product nouns);
-// a lexical ranking recovers those, and reciprocal rank fusion combines the two without score calibration.
+// Dense embeddings can blur literal terms (API names like `user-invalid`, acronyms like `LCP`, product nouns);
+// lexical ranking recovers those, and reciprocal rank fusion combines both without score calibration.
 
 const STOPWORDS = new Set(
   "the a an and or of to in for with on by is are be as it this that from at use using your you can how when which into not".split(
@@ -102,7 +102,7 @@ export const rankBm25 = (
   for (const doc of index.docs) {
     let score = 0
     for (const { term, idf } of termIdfs) {
-      const f = doc.freqs[term]
+      const f = Object.hasOwn(doc.freqs, term) ? doc.freqs[term] : undefined
       if (typeof f !== "number") continue
       score += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * doc.length) / index.avgDocLength))
     }
@@ -124,12 +124,3 @@ export const reciprocalRankFusion = (
   }
   return [...scores].map(([id, score]) => ({ id, score })).toSorted((x, y) => y.score - x.score)
 }
-
-export const rankText =
-  (index: Bm25Index | null, descriptions: Map<string, string>) =>
-  (query: string, limit = 10): Array<{ id: string; description: string }> =>
-    index
-      ? rankBm25(index, query)
-          .slice(0, limit)
-          .map(({ id }) => ({ id, description: descriptions.get(id) ?? id }))
-      : []

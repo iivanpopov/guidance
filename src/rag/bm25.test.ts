@@ -1,163 +1,154 @@
-import assert from "node:assert/strict"
-
 // Adapted from GoogleChrome/modern-web-guidance-src (Apache-2.0). See NOTICE.
-import { describe, it } from "vite-plus/test"
+import { expect, it } from "vite-plus/test"
 
 import {
-  tokenize,
-  stemEnglishMinimal,
   buildBm25Index,
   rankBm25,
   reciprocalRankFusion,
+  stemEnglishMinimal,
+  tokenize,
 } from "./bm25"
 
-describe("tokenize", () => {
-  it("lowercases, keeps inner hyphens, drops stopwords and single characters (pinned to origin/main)", () => {
-    assert.deepStrictEqual(tokenize("Style the :user-invalid state of a Form"), [
-      "style",
-      "user-invalid",
-      "state",
-      "form",
-    ])
-  })
+const bm25Index = buildBm25Index([
+  {
+    id: "validation",
+    text: "Use :user-invalid to show validation errors after interaction. user-invalid styling.",
+  },
+  { id: "images", text: "Optimize LCP images with fetchpriority high." },
+  { id: "dialogs", text: "Native dialog element with showModal and light dismiss." },
+])
 
-  it("leaves compound terms, plural endings, and tokens unstemmed for static embedder compatibility", () => {
-    assert.deepStrictEqual(tokenize("overscroll-behavior queries backdrops"), [
-      "overscroll-behavior",
-      "queries",
-      "backdrops",
-    ])
+it("Should lowercase, keep inner hyphens, drop stopwords, and drop single characters", () => {
+  expect(tokenize("Style the :user-invalid state of a Form")).toStrictEqual([
+    "style",
+    "user-invalid",
+    "state",
+    "form",
+  ])
+})
+
+it("Should leave compound terms and plural endings unstemmed for static embedder compatibility", () => {
+  expect(tokenize("overscroll-behavior queries backdrops")).toStrictEqual([
+    "overscroll-behavior",
+    "queries",
+    "backdrops",
+  ])
+})
+
+// Ported from Apache Lucene org.apache.lucene.analysis.en.TestEnglishMinimalStemFilter
+it("Should match Lucene TestEnglishMinimalStemFilter test vectors", () => {
+  expect(stemEnglishMinimal("queries")).toBe("query")
+  expect(stemEnglishMinimal("phrases")).toBe("phrase")
+  expect(stemEnglishMinimal("corpus")).toBe("corpus")
+  expect(stemEnglishMinimal("stress")).toBe("stress")
+  expect(stemEnglishMinimal("kings")).toBe("king")
+  expect(stemEnglishMinimal("panels")).toBe("panel")
+  expect(stemEnglishMinimal("aerodynamics")).toBe("aerodynamic")
+  expect(stemEnglishMinimal("congress")).toBe("congress")
+  expect(stemEnglishMinimal("serious")).toBe("serious")
+})
+
+it("Should leave words shorter than 3 characters or not ending in s untouched", () => {
+  ;["", "a", "is", "as", "us", "js", "dialog"].forEach((word) => {
+    expect(stemEnglishMinimal(word)).toBe(word)
   })
 })
 
-describe("stemEnglishMinimal", () => {
-  // Ported from Apache Lucene org.apache.lucene.analysis.en.TestEnglishMinimalStemFilter
-  it("matches Lucene TestEnglishMinimalStemFilter test vectors", () => {
-    assert.strictEqual(stemEnglishMinimal("queries"), "query")
-    assert.strictEqual(stemEnglishMinimal("phrases"), "phrase")
-    assert.strictEqual(stemEnglishMinimal("corpus"), "corpus")
-    assert.strictEqual(stemEnglishMinimal("stress"), "stress")
-    assert.strictEqual(stemEnglishMinimal("kings"), "king")
-    assert.strictEqual(stemEnglishMinimal("panels"), "panel")
-    assert.strictEqual(stemEnglishMinimal("aerodynamics"), "aerodynamic")
-    assert.strictEqual(stemEnglishMinimal("congress"), "congress")
-    assert.strictEqual(stemEnglishMinimal("serious"), "serious")
+it("Should handle -es fallthrough and guarded vowel cases", () => {
+  ;["trees", "shoes", "alaes", "ies", "aies", "eies"].forEach((word) => {
+    expect(stemEnglishMinimal(word)).toBe(word)
   })
-
-  it("leaves words shorter than 3 characters or not ending in s untouched", () => {
-    assert.strictEqual(stemEnglishMinimal(""), "")
-    assert.strictEqual(stemEnglishMinimal("a"), "a")
-    assert.strictEqual(stemEnglishMinimal("is"), "is")
-    assert.strictEqual(stemEnglishMinimal("as"), "as")
-    assert.strictEqual(stemEnglishMinimal("us"), "us")
-    assert.strictEqual(stemEnglishMinimal("js"), "js")
-    assert.strictEqual(stemEnglishMinimal("dialog"), "dialog")
-  })
-
-  it("handles -es fallthrough and guarded vowel cases", () => {
-    // -ees, -oes, -aes are guarded from dropping s
-    assert.strictEqual(stemEnglishMinimal("trees"), "trees")
-    assert.strictEqual(stemEnglishMinimal("shoes"), "shoes")
-    // Other -es words fall through and drop the final s
-    assert.strictEqual(stemEnglishMinimal("styles"), "style")
-    assert.strictEqual(stemEnglishMinimal("axes"), "axe")
-  })
+  expect(stemEnglishMinimal("styles")).toBe("style")
+  expect(stemEnglishMinimal("axes")).toBe("axe")
 })
 
-describe("rankBm25", () => {
-  const index = buildBm25Index([
-    {
-      id: "validation",
-      text: "Use :user-invalid to show validation errors after interaction. user-invalid styling.",
-    },
-    { id: "images", text: "Optimize LCP images with fetchpriority high." },
-    { id: "dialogs", text: "Native dialog element with showModal and light dismiss." },
+it("Should rank documents with rare literal terms first and omit non-matching documents", () => {
+  expect(rankBm25(bm25Index, "form validation user-invalid").map((r) => r.id)).toStrictEqual([
+    "validation",
+  ])
+})
+
+it("Should return an empty list when no query term occurs in the corpus", () => {
+  expect(rankBm25(bm25Index, "kubernetes autoscaling")).toStrictEqual([])
+})
+
+it("Should return an empty list for empty, stopword-only, or zero-length corpora without NaN", () => {
+  expect(rankBm25(bm25Index, "")).toStrictEqual([])
+  expect(rankBm25(bm25Index, "the and of to")).toStrictEqual([])
+  const stopwordCorpus = buildBm25Index([{ id: "empty", text: "the and of" }])
+  expect(rankBm25(stopwordCorpus, "validation")).toStrictEqual([])
+})
+
+it("Should respect custom k1 and b parameters", () => {
+  const customIndex = buildBm25Index([
+    { id: "short", text: "timeout" },
+    { id: "long", text: "timeout timeout alpha beta gamma delta epsilon zeta" },
+  ])
+  expect(rankBm25(customIndex, "timeout", 2, 0)[0].id).toBe("long")
+  expect(rankBm25(customIndex, "timeout", 0.5, 1)).toHaveLength(2)
+})
+
+it("Should max-pool per id when multiple chunks share a guide id", () => {
+  const chunkedIndex = buildBm25Index([
+    { id: "scattered", text: "query alpha beta" },
+    { id: "scattered", text: "terms gamma delta" },
+    { id: "focused", text: "query terms epsilon zeta" },
+    { id: "focused", text: "unrelated extra chunk" },
   ])
 
-  it("ranks the document containing the rare literal term first and omits non-matching documents", () => {
-    assert.deepStrictEqual(
-      rankBm25(index, "form validation user-invalid").map((r) => r.id),
-      ["validation"],
-    )
-  })
-
-  it("returns [] when no query term occurs in the corpus", () => {
-    assert.deepStrictEqual(rankBm25(index, "kubernetes autoscaling"), [])
-  })
-
-  it("returns [] for empty, stopword-only, or zero-length corpora without NaN", () => {
-    assert.deepStrictEqual(rankBm25(index, ""), [])
-    assert.deepStrictEqual(rankBm25(index, "the and of to"), [])
-    const stopwordCorpus = buildBm25Index([{ id: "empty", text: "the and of" }])
-    assert.deepStrictEqual(rankBm25(stopwordCorpus, "validation"), [])
-  })
-
-  it("throws on an empty corpus", () => {
-    assert.throws(() => buildBm25Index([]), /no documents/)
-  })
-
-  it("max-pools per id when multiple chunks share a guide id", () => {
-    const chunkedIndex = buildBm25Index([
-      // Guide 'scattered' has 'query' in chunk 1 and 'terms' in chunk 2
-      { id: "scattered", text: "query alpha beta" },
-      { id: "scattered", text: "terms gamma delta" },
-      // Guide 'focused' has both 'query' and 'terms' co-occurring in a single chunk
-      { id: "focused", text: "query terms epsilon zeta" },
-      // Extra chunk for 'focused' without query terms
-      { id: "focused", text: "unrelated extra chunk" },
-    ])
-
-    const results = rankBm25(chunkedIndex, "query terms")
-    // Returns each id at most once
-    const ids = results.map((r) => r.id)
-    assert.deepStrictEqual(ids, ["focused", "scattered"])
-
-    // Each id has score from its best chunk; focused beats scattered
-    assert.strictEqual(results.length, 2)
-    assert.ok(results[0].score > results[1].score)
-  })
-
-  it("matches singular and plural queries in both directions", () => {
-    const pluralIndex = buildBm25Index([
-      {
-        id: "popover-doc",
-        text: "Native popover element supports light dismiss and backdrop styling.",
-      },
-      { id: "dialog-doc", text: "Manage modal dialogs with multiple backdrops." },
-    ])
-
-    // Plural query matches singular in document
-    assert.deepStrictEqual(
-      rankBm25(pluralIndex, "popovers").map((r) => r.id),
-      ["popover-doc"],
-    )
-
-    // Singular query matches plural in document
-    assert.deepStrictEqual(
-      rankBm25(pluralIndex, "dialog").map((r) => r.id),
-      ["dialog-doc"],
-    )
-
-    // Both documents match queries for backdrops / backdrop
-    const pluralQueryResults = rankBm25(pluralIndex, "backdrops").map((r) => r.id)
-    assert.ok(pluralQueryResults.includes("popover-doc"))
-    assert.ok(pluralQueryResults.includes("dialog-doc"))
-    assert.strictEqual(pluralQueryResults.length, 2)
-
-    const singularQueryResults = rankBm25(pluralIndex, "backdrop").map((r) => r.id)
-    assert.ok(singularQueryResults.includes("popover-doc"))
-    assert.ok(singularQueryResults.includes("dialog-doc"))
-    assert.strictEqual(singularQueryResults.length, 2)
-  })
+  const results = rankBm25(chunkedIndex, "query terms")
+  expect(results.map((r) => r.id)).toStrictEqual(["focused", "scattered"])
+  expect(results[0].score).toBeGreaterThan(results[1].score)
 })
 
-describe("reciprocalRankFusion", () => {
-  it("rewards documents ranked well in both lists over a single-list winner", () => {
-    const fused = reciprocalRankFusion([
-      ["a", "b", "c"],
-      ["b", "d", "a"],
-    ]).map((r) => r.id)
-    assert.deepStrictEqual(fused.slice(0, 2), ["b", "a"])
-    assert.deepStrictEqual([...fused].toSorted(), ["a", "b", "c", "d"])
-  })
+it("Should match singular and plural queries in both directions", () => {
+  const pluralIndex = buildBm25Index([
+    {
+      id: "popover-doc",
+      text: "Native popover element supports light dismiss and backdrop styling.",
+    },
+    { id: "dialog-doc", text: "Manage modal dialogs with multiple backdrops." },
+  ])
+
+  expect(rankBm25(pluralIndex, "popovers").map((r) => r.id)).toStrictEqual(["popover-doc"])
+  expect(rankBm25(pluralIndex, "dialog").map((r) => r.id)).toStrictEqual(["dialog-doc"])
+
+  const pluralResults = rankBm25(pluralIndex, "backdrops").map((r) => r.id)
+  expect(pluralResults).toContain("popover-doc")
+  expect(pluralResults).toContain("dialog-doc")
+  expect(pluralResults).toHaveLength(2)
+
+  const singularResults = rankBm25(pluralIndex, "backdrop").map((r) => r.id)
+  expect(singularResults).toContain("popover-doc")
+  expect(singularResults).toContain("dialog-doc")
+  expect(singularResults).toHaveLength(2)
+})
+
+it("Should handle prototype property names safely", () => {
+  const protoIndex = buildBm25Index([
+    { id: "proto", text: "constructor toString valueOf" },
+    { id: "other", text: "plain document" },
+  ])
+  expect(rankBm25(protoIndex, "constructor toString").map((r) => r.id)).toStrictEqual(["proto"])
+  expect(rankBm25(protoIndex, "hasOwnProperty")).toStrictEqual([])
+})
+
+it("Should reward documents ranked well in both lists over a single-list winner", () => {
+  const fused = reciprocalRankFusion([
+    ["a", "b", "c"],
+    ["b", "d", "a"],
+  ]).map((r) => r.id)
+  expect(fused.slice(0, 2)).toStrictEqual(["b", "a"])
+  expect([...fused].toSorted()).toStrictEqual(["a", "b", "c", "d"])
+})
+
+it("Should support empty rankings and custom k in reciprocalRankFusion", () => {
+  expect(reciprocalRankFusion([[], []])).toStrictEqual([])
+  const fused = reciprocalRankFusion([["a", "b"]], 1)
+  expect(fused[0].score).toBe(0.5)
+  expect(fused[1].score).toBe(1 / 3)
+})
+
+it("Should throw on an empty corpus", () => {
+  expect(() => buildBm25Index([])).toThrow(/no documents/)
 })

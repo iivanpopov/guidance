@@ -1,7 +1,7 @@
 // Adapted from GoogleChrome/modern-web-guidance-src (Apache-2.0). See NOTICE.
-import type { Dictionary } from "../catalog"
+import type { Dictionary } from "../catalog/catalog"
 import { tokenize } from "./bm25"
-import { decodeTable, STATIC_EMBEDDING_DIMS } from "./quantize"
+import { decodeTable, l2Normalize, STATIC_DIMS } from "./quantize"
 
 // The vocabulary is sorted during model preparation. A short CLI query only
 // needs a few lookups, so avoid constructing a 29k-entry Map on each launch.
@@ -51,7 +51,7 @@ export const accumulateNormalizedVector = (
   enc: ReadonlyArray<[number, number]>,
   table: Int8Array | Float32Array,
   scales: Float32Array,
-  out = new Float32Array(STATIC_EMBEDDING_DIMS),
+  out = new Float32Array(STATIC_DIMS),
 ): Float32Array => {
   out.fill(0)
   if (enc.length === 0) {
@@ -59,24 +59,21 @@ export const accumulateNormalizedVector = (
   }
   for (const [i, f] of enc) {
     const wt = scales[i] * f
-    const offset = i * STATIC_EMBEDDING_DIMS
-    for (let k = 0; k < STATIC_EMBEDDING_DIMS; k++) {
+    const offset = i * STATIC_DIMS
+    for (let k = 0; k < STATIC_DIMS; k++) {
       out[k] += wt * table[offset + k]
     }
   }
-  let normSq = 0
-  for (let k = 0; k < STATIC_EMBEDDING_DIMS; k++) {
-    normSq += out[k] * out[k]
-  }
-  const norm = Math.sqrt(normSq) || 1
-  for (let k = 0; k < STATIC_EMBEDDING_DIMS; k++) {
-    out[k] /= norm
-  }
-  return out
+  return l2Normalize(out)
 }
+
+export const createStaticEmbedderFromTables =
+  (words: readonly string[], table: Int8Array | Float32Array, scales: Float32Array) =>
+  (text: string) =>
+    accumulateNormalizedVector(encodeTokens(text, words), table, scales)
 
 export const createStaticEmbedder = (dictionary: Dictionary) => {
   const { words } = dictionary
   const { table, scales } = decodeTable(dictionary, words.length)
-  return (text: string) => accumulateNormalizedVector(encodeTokens(text, words), table, scales)
+  return createStaticEmbedderFromTables(words, table, scales)
 }

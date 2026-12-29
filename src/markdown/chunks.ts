@@ -20,8 +20,8 @@ export const chunkMarkdown = (markdown: string) => {
     th: cell,
     td: cell,
     tr: block,
-    link: (text, { href }) => `[${text}](${href})`,
-    image: (text, { src }) => `![${text}](${src})`,
+    link: (text, { href }) => `[${text}](${href ?? ""})`,
+    image: (text, { src }) => `![${text}](${src ?? ""})`,
   })
 
   const [intro, ...sections] = rendered.split("\0")

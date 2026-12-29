@@ -1,5 +1,6 @@
 import type { GuidanceAdapter } from "../commands"
-import { descriptions, UsageError } from "../commands"
+import { descriptions } from "../commands"
+import { wrapUsage } from "./shared"
 
 // Accept the host yargs instance without requiring yargs in public types.
 interface YargsArgs {
@@ -11,7 +12,7 @@ interface YargsArgs {
 }
 
 interface YargsInstance {
-  $0: string
+  $0?: string
   command: (
     command: string,
     description: string,
@@ -35,17 +36,8 @@ export const yargsAdapter = <Cli extends YargsInstance>(
   cli: Cli,
   name = cli.$0,
 ): GuidanceAdapter<Cli> => {
+  if (!name) throw new TypeError("Pass a command name to yargsAdapter().")
   const command = `${name} docs`
-  const listOptions = `  -c, --category <names>  ${descriptions.category}
-  --categories            ${descriptions.categories}`
-
-  const wrapUsage = (error: unknown, isList = false) => {
-    if (!(error instanceof UsageError)) throw error
-    const extra = isList ? `\n${listOptions}` : ""
-    throw new Error(`${error.message}${extra}\nRun '${command} --help' for usage.`, {
-      cause: error,
-    })
-  }
 
   return {
     command,
@@ -60,7 +52,7 @@ export const yargsAdapter = <Cli extends YargsInstance>(
               try {
                 console.log(commands.search((args.query ?? []).join(" ")))
               } catch (error) {
-                wrapUsage(error)
+                wrapUsage(error, command)
               }
             },
           )
@@ -72,7 +64,7 @@ export const yargsAdapter = <Cli extends YargsInstance>(
               try {
                 console.log(commands.retrieve(args.id ?? []))
               } catch (error) {
-                wrapUsage(error)
+                wrapUsage(error, command)
               }
             },
           )
@@ -96,7 +88,7 @@ export const yargsAdapter = <Cli extends YargsInstance>(
               try {
                 console.log(commands.list({ categories: args.categories, category: args.category }))
               } catch (error) {
-                wrapUsage(error, true)
+                wrapUsage(error, command, true)
               }
             },
           )

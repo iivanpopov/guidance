@@ -50,7 +50,8 @@ export const withCodeSpansProtected = (
   // Restore protected code spans (bounded to avoid infinite loops on invalid input)
   let iterations = 0
   const maxIterations = codeSpans.length + 1
-  while (RESTORE_CODE_PATTERN.test(result) && iterations++ < maxIterations) {
+  while (result.includes("\u0000CODE_") && iterations++ < maxIterations) {
+    RESTORE_CODE_PATTERN.lastIndex = 0
     result = result.replaceAll(RESTORE_CODE_PATTERN, (_, idx) => codeSpans[Number(idx)])
   }
   return result

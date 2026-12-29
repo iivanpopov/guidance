@@ -1,10 +1,11 @@
 import type { GuidanceAdapter } from "../commands"
 import { descriptions, UsageError } from "../commands"
+import { helpFor, isAction, splitHelpArgs, wrapUsage } from "./shared"
 
 // Accept the host CLI without requiring cac in the public types.
 interface CacOptions {
   categories?: boolean
-  category?: string | boolean
+  category?: string
   help?: boolean
   "--"?: string[]
 }
@@ -22,17 +23,6 @@ interface CacCli {
 
 export const cacAdapter = (cli: CacCli): GuidanceAdapter<CacCommand> => {
   const command = `${cli.name} docs`
-  const listOptions = `  -c, --category <names>  ${descriptions.category}
-  --categories            ${descriptions.categories}`
-  const helpFor = (action: string) => {
-    const usage = `Usage: ${command}`
-    if (action === "list") {
-      return `${usage} list [options]\n\n${descriptions.list}\n\nOptions:\n${listOptions}`
-    }
-    const argument = action === "search" ? "query" : "id"
-    const description = action === "search" ? descriptions.search : descriptions.retrieve
-    return `${usage} ${action} <${argument}...>\n\n${description}`
-  }
 
   return {
     command,
@@ -43,17 +33,15 @@ export const cacAdapter = (cli: CacCli): GuidanceAdapter<CacCommand> => {
         .option("--categories", descriptions.categories)
 
       docs.action((args, options) => {
-        const [action, ...rest] = args[0] === "help" ? [...args.slice(1), "--help"] : args
+        const [action, ...rest] = splitHelpArgs(args)
         if (!action || action === "--help" || action === "-h") {
           docs.outputHelp()
           return
         }
         try {
-          if (action !== "search" && action !== "retrieve" && action !== "list") {
-            throw new UsageError(`Unknown command "${action}".`)
-          }
+          if (!isAction(action)) throw new UsageError(`Unknown command "${action}".`)
           if (options.help || rest.includes("--help") || rest.includes("-h")) {
-            console.log(helpFor(action))
+            console.log(helpFor(command, action))
             return
           }
           const positionals = [...rest, ...(options["--"] ?? [])]
@@ -72,16 +60,9 @@ export const cacAdapter = (cli: CacCli): GuidanceAdapter<CacCommand> => {
             return
           }
           if (positionals.length > 0) throw new UsageError("Unexpected argument for list.")
-          if (typeof options.category === "boolean") {
-            throw new UsageError("option requires argument: --category")
-          }
           console.log(commands.list({ categories: options.categories, category: options.category }))
         } catch (error) {
-          if (!(error instanceof UsageError)) throw error
-          const extra = action === "list" ? `\n${listOptions}` : ""
-          throw new Error(`${error.message}${extra}\nRun '${command} --help' for usage.`, {
-            cause: error,
-          })
+          wrapUsage(error, command, action === "list")
         }
       })
 

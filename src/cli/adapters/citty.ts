@@ -1,5 +1,6 @@
 import type { GuidanceAdapter } from "../commands"
 import { descriptions, UsageError } from "../commands"
+import { wrapUsage } from "./shared"
 
 interface CittyRunContext {
   args: {
@@ -21,16 +22,6 @@ interface CittyCommandDef {
 
 export const cittyAdapter = (name: string): GuidanceAdapter<CittyCommandDef> => {
   const command = `${name} docs`
-  const listOptions = `  -c, --category <names>  ${descriptions.category}
-  --categories            ${descriptions.categories}`
-
-  const wrapUsage = (error: unknown, isList = false) => {
-    if (!(error instanceof UsageError)) throw error
-    const extra = isList ? `\n${listOptions}` : ""
-    throw new Error(`${error.message}${extra}\nRun '${command} --help' for usage.`, {
-      cause: error,
-    })
-  }
 
   return {
     command,
@@ -43,7 +34,7 @@ export const cittyAdapter = (name: string): GuidanceAdapter<CittyCommandDef> => 
             try {
               console.log(commands.search(context.args._.join(" ")))
             } catch (error) {
-              wrapUsage(error)
+              wrapUsage(error, command)
             }
           },
         },
@@ -53,7 +44,7 @@ export const cittyAdapter = (name: string): GuidanceAdapter<CittyCommandDef> => 
             try {
               console.log(commands.retrieve(context.args._))
             } catch (error) {
-              wrapUsage(error)
+              wrapUsage(error, command)
             }
           },
         },
@@ -73,7 +64,7 @@ export const cittyAdapter = (name: string): GuidanceAdapter<CittyCommandDef> => 
                 }),
               )
             } catch (error) {
-              wrapUsage(error, true)
+              wrapUsage(error, command, true)
             }
           },
         },
